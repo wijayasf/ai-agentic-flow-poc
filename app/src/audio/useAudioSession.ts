@@ -104,6 +104,18 @@ export function useAudioSession(state: RuntimeState): AudioSession {
         controller.startMusic()
         actions.start()
       },
+      pause: () => {
+        // Idempotent inside the controller — repeated Pause is safe.
+        // Preserves currentTime so Resume continues from the same position.
+        controller.pauseMusic()
+        actions.pause()
+      },
+      resume: () => {
+        // No-op if the controller is already playing or fully stopped, so
+        // this cannot create an overlapping play() call.
+        controller.resumeMusic()
+        actions.resume()
+      },
       restart: () => {
         controller.stopMusic()
         actions.restart()
