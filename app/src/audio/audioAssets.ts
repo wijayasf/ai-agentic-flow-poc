@@ -23,6 +23,11 @@ export const AUDIO_TIMING_MS = {
   musicFadeIn: 2400,
   musicFadeOut: 1400,
   musicFadeEnd: 3000,
+  // Pause/Resume are user-driven and interactive, so they stay noticeably
+  // shorter than Restart / Completion — the audience should feel a smooth
+  // dip, not a stop.
+  musicFadePauseOut: 400,
+  musicFadeResumeIn: 500,
   musicDuck: 260,
   musicRestore: 900,
   chimeCooldown: 900,
