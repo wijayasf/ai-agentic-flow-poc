@@ -139,7 +139,20 @@ export function isRuntimeActionLegal(
     case 'START':
       return state.playbackStatus === 'idle'
     case 'PAUSE':
-      return state.playbackStatus === 'running' && state.timerActive
+      // Enabled while running (freezes the timeline) AND while at a
+      // moment-boundary pause. Moment-boundary pauses (from Next Moment or a
+      // natural checkpoint like M24) already stop the timer, but ambient
+      // music keeps playing so the presenter can still fully "freeze" —
+      // stop the audio and unlock Resume — without waiting to advance.
+      if (state.playbackStatus === 'running' && state.timerActive) return true
+      if (
+        state.playbackStatus === 'paused' &&
+        state.pauseReason === 'moment' &&
+        moment !== null
+      ) {
+        return true
+      }
+      return false
     case 'RESUME':
       // Resume is only offered for user-initiated pauses. Presenter-mode
       // intentional pauses (moment boundary or post-APPROVE) advance via

@@ -79,6 +79,8 @@ function safePlay(el: HTMLAudioElement): Promise<void> {
 export interface AudioController {
   readonly setMuted: (muted: boolean) => void
   readonly startMusic: () => void
+  readonly pauseMusic: () => void
+  readonly resumeMusic: () => void
   readonly stopMusic: () => void
   readonly endMusic: () => void
   readonly playApprovalNotify: () => void
@@ -97,7 +99,7 @@ export function createAudioController(): AudioController {
   const caseComplete = tryCreateAudio(AUDIO_ASSETS.caseComplete)
 
   let muted = false
-  let musicIntent: 'stopped' | 'playing' = 'stopped'
+  let musicIntent: 'stopped' | 'playing' | 'paused' = 'stopped'
   let musicFade: FadeHandle | null = null
   let duckFade: FadeHandle | null = null
   let duckHoldTimer: number | null = null
@@ -193,6 +195,26 @@ export function createAudioController(): AudioController {
   const stopMusic = () => fadeMusicToStop(AUDIO_TIMING_MS.musicFadeOut)
   const endMusic = () => fadeMusicToStop(AUDIO_TIMING_MS.musicFadeEnd)
 
+  const pauseMusic = () => {
+    if (music === null) return
+    if (musicIntent !== 'playing') return
+    musicIntent = 'paused'
+    cancelMusicFade()
+    cancelDuckFade()
+    try { music.pause() } catch { /* noop */ }
+  }
+
+  const resumeMusic = () => {
+    if (music === null) return
+    if (musicIntent === 'playing') return
+    if (musicIntent === 'stopped') return
+    musicIntent = 'playing'
+    cancelMusicFade()
+    cancelDuckFade()
+    music.volume = musicTargetVolume()
+    void safePlay(music)
+  }
+
   const setMuted = (next: boolean) => {
     if (muted === next) return
     muted = next
@@ -202,6 +224,8 @@ export function createAudioController(): AudioController {
   return {
     setMuted,
     startMusic,
+    pauseMusic,
+    resumeMusic,
     stopMusic,
     endMusic,
     playApprovalNotify: () => playChime(approvalNotify, AUDIO_LEVELS.approvalNotify),
