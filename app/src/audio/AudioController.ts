@@ -201,7 +201,15 @@ export function createAudioController(): AudioController {
     musicIntent = 'paused'
     cancelMusicFade()
     cancelDuckFade()
-    try { music.pause() } catch { /* noop */ }
+    const el = music
+    musicFade = fadeVolume(el, 0, AUDIO_TIMING_MS.musicFadePauseOut, () => {
+      // If Restart / endMusic / a fresh Resume superseded us mid-fade, they
+      // will have cancelled this fade AND flipped musicIntent — this onDone
+      // wouldn't fire in that case, but guard anyway before calling pause().
+      if (musicIntent !== 'paused') return
+      try { el.pause() } catch { /* noop */ }
+      // currentTime intentionally preserved so Resume continues from here.
+    })
   }
 
   const resumeMusic = () => {
@@ -211,8 +219,21 @@ export function createAudioController(): AudioController {
     musicIntent = 'playing'
     cancelMusicFade()
     cancelDuckFade()
-    music.volume = musicTargetVolume()
-    void safePlay(music)
+    const wasFullyPaused = music.paused
+    if (wasFullyPaused) {
+      // Fresh resume: element was actually paused (pause fade completed).
+      // Start from 0 and safePlay so the fade-in reads correctly.
+      music.volume = 0
+      void safePlay(music)
+    }
+    // Mid-fade resume (wasFullyPaused === false): pause fade was cancelled
+    // above, so we keep whatever intermediate volume the element reached
+    // and ramp back up from there — no dip, no duplicate play().
+    if (muted) {
+      music.volume = 0
+      return
+    }
+    musicFade = fadeVolume(music, musicTargetVolume(), AUDIO_TIMING_MS.musicFadeResumeIn)
   }
 
   const setMuted = (next: boolean) => {
