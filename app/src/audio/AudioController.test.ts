@@ -222,6 +222,137 @@ describe('AudioController — resumeMusic fade-in', () => {
   })
 })
 
+describe('AudioController — Mute fade-out', () => {
+  it('fades from the current volume down to 0 (does not hard-cut)', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+
+    volumeAssignments.length = 0
+    controller.setMuted(true)
+
+    // Multiple interpolated writes rather than a single jump to 0.
+    expect(volumeAssignments.length).toBeGreaterThan(1)
+    const nonZeroWrites = volumeAssignments.filter((v) => v > 0)
+    expect(nonZeroWrites.length).toBeGreaterThan(0)
+    expect(currentVolume).toBe(0)
+  })
+
+  it('does NOT call pause() on mute — audio keeps playing, only volume drops', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause')
+    pauseSpy.mockClear()
+
+    controller.setMuted(true)
+
+    expect(pauseSpy).not.toHaveBeenCalled()
+    pauseSpy.mockRestore()
+  })
+
+  it('does NOT reset currentTime on mute — Unmute must resume at the current position', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+    const priorAssignments = currentTimeAssignments.length
+
+    controller.setMuted(true)
+
+    expect(currentTimeAssignments.length).toBe(priorAssignments)
+  })
+
+  it('uses the configured Mute fade-out timing constant', () => {
+    // Guards against silent regressions to the timing surface.
+    expect(AUDIO_TIMING_MS.musicFadeMuteOut).toBe(500)
+  })
+
+  it('Unmute restores volume to the ambient target using the existing fade-in', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+    controller.setMuted(true)
+
+    volumeAssignments.length = 0
+    controller.setMuted(false)
+
+    expect(volumeAssignments.length).toBeGreaterThan(1)
+    expect(currentVolume).toBeCloseTo(AUDIO_LEVELS.musicTarget, 5)
+  })
+
+  it('rapid Mute → Unmute settles back at the ambient target with no pause() and no rewind', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause')
+    pauseSpy.mockClear()
+    const priorTimeAssignments = currentTimeAssignments.length
+
+    controller.setMuted(true)
+    controller.setMuted(false)
+
+    expect(pauseSpy).not.toHaveBeenCalled()
+    expect(currentTimeAssignments.length).toBe(priorTimeAssignments)
+    expect(currentVolume).toBeCloseTo(AUDIO_LEVELS.musicTarget, 5)
+    pauseSpy.mockRestore()
+  })
+
+  it('rapid Unmute → Mute settles at 0 (final state wins, no leaked pause)', () => {
+    const controller = createAudioController()
+    controller.setMuted(true)
+    controller.startMusic()
+
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause')
+    pauseSpy.mockClear()
+
+    controller.setMuted(false)
+    controller.setMuted(true)
+
+    expect(pauseSpy).not.toHaveBeenCalled()
+    expect(currentVolume).toBe(0)
+    pauseSpy.mockRestore()
+  })
+
+  it('Pause after Mute still fires the underlying pause() exactly once', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+    controller.setMuted(true)
+
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause')
+    pauseSpy.mockClear()
+
+    controller.pauseMusic()
+
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+    pauseSpy.mockRestore()
+  })
+
+  it('Pause → Mute → Resume stays silent while muted (no audible restore)', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+    controller.pauseMusic()
+    controller.setMuted(true)
+
+    volumeAssignments.length = 0
+    controller.resumeMusic()
+
+    expect(currentVolume).toBe(0)
+    // No write should ever go above 0 during resume-while-muted.
+    for (const v of volumeAssignments) {
+      expect(v).toBe(0)
+    }
+  })
+
+  it('Restart after Mute still fades to 0 and rewinds currentTime', () => {
+    const controller = createAudioController()
+    controller.startMusic()
+    controller.setMuted(true)
+    currentTimeAssignments.length = 0
+
+    controller.stopMusic()
+
+    expect(currentTimeAssignments).toContain(0)
+    expect(currentVolume).toBe(0)
+  })
+})
+
 describe('AudioController — Pause/Resume vs Restart & Completion', () => {
   it('Restart after Pause still fades to 0 and rewinds currentTime', () => {
     const controller = createAudioController()
