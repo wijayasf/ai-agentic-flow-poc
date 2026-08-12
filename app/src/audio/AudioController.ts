@@ -132,9 +132,19 @@ export function createAudioController(): AudioController {
   const applyMuteState = () => {
     if (music === null) return
     if (muted) {
-      cancelMusicFade()
       cancelDuckFade()
-      music.volume = 0
+      cancelMusicFade()
+      if (musicIntent === 'playing') {
+        // Mute is not Pause: fade the element down without calling pause()
+        // and without touching currentTime, so playback keeps advancing and
+        // a later Unmute picks up at the current timeline position. The fade
+        // reads el.volume as `from`, so mid-flight cancellation (e.g. rapid
+        // Unmute, Pause, or Restart) reverses/supersedes smoothly with no jump.
+        musicFade = fadeVolume(music, 0, AUDIO_TIMING_MS.musicFadeMuteOut)
+      } else {
+        // Paused or stopped: element is already inaudible, no fade needed.
+        music.volume = 0
+      }
     } else if (musicIntent === 'playing') {
       cancelMusicFade()
       musicFade = fadeVolume(music, musicTargetVolume(), AUDIO_TIMING_MS.musicRestore)

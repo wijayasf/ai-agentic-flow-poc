@@ -28,6 +28,11 @@ export const AUDIO_TIMING_MS = {
   // dip, not a stop.
   musicFadePauseOut: 400,
   musicFadeResumeIn: 500,
+  // Mute is also user-driven; matches Resume's 500 ms so Mute ↔ Unmute feels
+  // symmetric. Distinct from musicRestore (unmute fade-in) which stays at 900
+  // because the ear tolerates a longer ramp up than ramp down before feeling
+  // sluggish.
+  musicFadeMuteOut: 500,
   musicDuck: 260,
   musicRestore: 900,
   chimeCooldown: 900,
